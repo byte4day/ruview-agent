@@ -1,0 +1,77 @@
+name: RuView agent
+
+# Primary Actions entrypoint. Use when Cursor / Claude Code / Codex billing
+# is exhausted, or when an operator wants a read-only RuView check in CI.
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: Self-contained task prompt for the RuView agent
+        required: true
+        type: string
+      mode:
+        description: read | doctor | claim-check
+        required: false
+        default: read
+        type: choice
+        options:
+          - read
+          - doctor
+          - claim-check
+  # Optional: run a light doctor on pushes to keep the package honest
+  push:
+    branches: [main]
+    paths:
+      - "skill/**"
+      - "scripts/**"
+      - "agents/**"
+      - ".github/workflows/ruview-agent.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  ruview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install RuView CLI
+        run: |
+          npm install -g @ruvnet/ruview@latest @ruvnet/ruview-kernel@latest
+          ln -sfn "$(command -v ruview-harness)" "$HOME/bin/ruview" 2>/dev/null || true
+          mkdir -p "$HOME/bin"
+          ln -sfn "$(command -v ruview-harness)" "$HOME/bin/ruview"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Write prompt
+        env:
+          PROMPT_INPUT: ${{ github.event.inputs.prompt || 'Push check: summarize RuView CLI readiness from doctor; do not invent hardware results.' }}
+        run: |
+          printf '%s\n' "$PROMPT_INPUT" > /tmp/ruview-prompt.txt
+
+      - name: Run RuView agent
+        env:
+          RUVIEW_AGENT_PROMPT: ${{ github.event.inputs.prompt || '' }}
+        run: |
+          MODE="${{ github.event.inputs.mode || 'doctor' }}"
+          if [ "${{ github.event_name }}" = "push" ]; then
+            MODE="doctor"
+          fi
+          chmod +x scripts/run-agent.sh
+          ./scripts/run-agent.sh "$MODE" /tmp/ruview-prompt.txt ./ruview-agent-out
+
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruview-agent-report
+          path: ruview-agent-out/
+          if-no-files-found: error
+          retention-days: 14

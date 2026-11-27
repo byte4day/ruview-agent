@@ -1,0 +1,71 @@
+name: Billing fallback
+
+# Explicit alias for "paid host quota hit → continue on Actions".
+# Same job as ruview-agent.yml; separate name so operators can find it.
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: Remaining task (must be self-contained; no chat memory)
+        required: true
+        type: string
+      mode:
+        description: read | doctor | claim-check
+        required: false
+        default: read
+        type: choice
+        options:
+          - read
+          - doctor
+          - claim-check
+  repository_dispatch:
+    types: [billing-fallback, ruview-continue]
+
+permissions:
+  contents: read
+
+jobs:
+  fallback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install RuView CLI
+        run: |
+          npm install -g @ruvnet/ruview@latest @ruvnet/ruview-kernel@latest
+          mkdir -p "$HOME/bin"
+          ln -sfn "$(command -v ruview-harness)" "$HOME/bin/ruview"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Resolve prompt
+        id: prompt
+        env:
+          DISPATCH_PROMPT: ${{ github.event.client_payload.prompt || '' }}
+          INPUT_PROMPT: ${{ github.event.inputs.prompt || '' }}
+        run: |
+          if [ -n "$INPUT_PROMPT" ]; then
+            printf '%s\n' "$INPUT_PROMPT" > /tmp/ruview-prompt.txt
+          elif [ -n "$DISPATCH_PROMPT" ]; then
+            printf '%s\n' "$DISPATCH_PROMPT" > /tmp/ruview-prompt.txt
+          else
+            echo "No prompt provided" >&2
+            exit 1
+          fi
+
+      - name: Run fallback agent
+        env:
+          MODE: ${{ github.event.inputs.mode || github.event.client_payload.mode || 'read' }}
+        run: |
+          chmod +x scripts/run-agent.sh
+          ./scripts/run-agent.sh "$MODE" /tmp/ruview-prompt.txt ./ruview-agent-out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ruview-billing-fallback-report
+          path: ruview-agent-out/
+          retention-days: 14
