@@ -5,10 +5,12 @@ set -euo pipefail
 MODE="${1:-read}"
 PROMPT_FILE="${2:-}"
 OUT_DIR="${3:-./ruview-agent-out}"
+case "$MODE" in
+  read|doctor|claim-check) ;;
+  *) echo "Expected read, doctor or claim-check" >&2; exit 2 ;;
+esac
 mkdir -p "$OUT_DIR"
 
-export PATH="${HOME}/.nvm/versions/node/$(ls "${HOME}/.nvm/versions/node" 2>/dev/null | tail -1)/bin:${PATH:-}"
-# Actions installs node on PATH already; keep bin fallback
 if ! command -v node >/dev/null 2>&1; then
   echo "node is required" >&2
   exit 1
@@ -61,7 +63,7 @@ fi
       "$RUVIEW_BIN" claim-check --text "$PROMPT" 2>&1 || true
       echo '```'
       ;;
-    read|*)
+    read)
       echo "## Claim-check (prompt)"
       echo
       echo '```'

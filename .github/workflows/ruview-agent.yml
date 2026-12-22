@@ -46,25 +46,21 @@ jobs:
       - name: Install RuView CLI
         run: |
           npm install -g @ruvnet/ruview@latest @ruvnet/ruview-kernel@latest
-          ln -sfn "$(command -v ruview-harness)" "$HOME/bin/ruview" 2>/dev/null || true
           mkdir -p "$HOME/bin"
           ln -sfn "$(command -v ruview-harness)" "$HOME/bin/ruview"
           echo "$HOME/bin" >> "$GITHUB_PATH"
 
       - name: Write prompt
         env:
-          PROMPT_INPUT: ${{ github.event.inputs.prompt || 'Push check: summarize RuView CLI readiness from doctor; do not invent hardware results.' }}
+          PROMPT_INPUT: >-
+            ${{ github.event.inputs.prompt || 'Push check: summarize RuView CLI readiness from doctor; do not invent hardware results.' }}
         run: |
           printf '%s\n' "$PROMPT_INPUT" > /tmp/ruview-prompt.txt
 
       - name: Run RuView agent
         env:
-          RUVIEW_AGENT_PROMPT: ${{ github.event.inputs.prompt || '' }}
+          MODE: ${{ inputs.mode || 'doctor' }}
         run: |
-          MODE="${{ github.event.inputs.mode || 'doctor' }}"
-          if [ "${{ github.event_name }}" = "push" ]; then
-            MODE="doctor"
-          fi
           chmod +x scripts/run-agent.sh
           ./scripts/run-agent.sh "$MODE" /tmp/ruview-prompt.txt ./ruview-agent-out
 
