@@ -19,7 +19,7 @@ Replace `<owner>` with the GitHub owner of the published repo (see README).
 # Prefer the installed clone if present
 REPO="${RUVIEW_AGENT_REPO:-$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)}"
 # Fallback: set explicitly once after publish
-REPO="${REPO:-byte4day/ruview-agent}"
+REPO="${REPO:-numancli/ruview-agent}"
 
 gh workflow run ruview-agent.yml --repo "$REPO" \
   -f prompt="$(cat <<'EOF'

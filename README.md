@@ -10,7 +10,7 @@ Cross-host **skill** and **agent** for [RuView](https://github.com/ruvnet/RuView
 ## Install on a machine
 
 ```bash
-git clone https://github.com/byte4day/ruview-agent.git
+git clone https://github.com/numancli/ruview-agent.git
 cd ruview-agent
 ./scripts/install.sh
 ```
@@ -29,7 +29,7 @@ When a paid host refuses further work:
 
 ```bash
 gh workflow run billing-fallback.yml \
-  --repo byte4day/ruview-agent \
+  --repo numancli/ruview-agent \
   -f mode=read \
   -f prompt="Self-contained remaining task here…"
 ```
